@@ -246,7 +246,7 @@ function startRound(){
   pickupT=rand(3.5,5.5);
   state='countdown';countT=3.2;lastCount=4;
   overlay.className='hidden';
-  cv.style.cursor=net.role==='local'?'default':'crosshair';
+  cv.style.cursor='default';
   if(net.role==='host'){
     evq=[];
     hostSend({t:'round',w:walls.map(w=>[w.x,w.y,w.w,w.h]),mn:currentMapName,n,rd:round,sc:scores,k:tanks.map(t=>[t.x,t.y,t.ang])});
@@ -635,12 +635,12 @@ function showHelp(){
    <div class="ctrl">
     <div><b class="g">LOCAL · PLAYER 1</b><br><kbd>W</kbd> forward &nbsp;<kbd>S</kbd> back<br><kbd>A</kbd> rotate left &nbsp;<kbd>D</kbd> rotate right<br><kbd>Space</kbd> shoot</div>
     <div><b class="r">LOCAL · PLAYER 2</b><br><kbd>↑</kbd> forward &nbsp;<kbd>↓</kbd> back<br><kbd>←</kbd> rotate left &nbsp;<kbd>→</kbd> rotate right<br><kbd>Enter</kbd> shoot</div>
-    <div><b style="color:#4aa8ff">ONLINE · 2–4 PLAYERS</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move<br><b>Mouse</b> rotates the tank<br><b>Right-click</b> shoots</div>
+    <div><b style="color:#4aa8ff">ONLINE · 2–4 PLAYERS</b><br><kbd>W</kbd> forward &nbsp;<kbd>S</kbd> back<br><kbd>A</kbd> rotate left &nbsp;<kbd>D</kbd> rotate right<br><kbd>Enter</kbd> shoot</div>
    </div>
    <div class="sub">Slow bullets bounce off walls up to 5 times — and they can hit <b>you</b> too. You have 3 shots, then a reload. One hit = elimination, last tank standing wins.<br>Grab weapon crates for a special weapon. Each is limited: laser, missile, grenade = <b>1 use</b> · mines = <b>3 drops</b> · machine gun = <b>2.5s</b> of fire. A new crate replaces your current one.</div>
    <div class="wp">
     <div><b style="color:#46f0ff">⚡ LASER</b>Short-range beam that ricochets off walls. A dotted line previews its path.</div>
-    <div><b style="color:#ffa23a">🚀 GUIDED MISSILE</b>Steer it with your move keys (online: with the mouse). You can't move or fire meanwhile.</div>
+    <div><b style="color:#ffa23a">🚀 GUIDED MISSILE</b>Steer it with your move keys. You can't move or fire meanwhile.</div>
     <div><b style="color:#b8f23a">💣 GRENADE</b>Bounces around. Shoot again to detonate &rarr; shrapnel storm.</div>
     <div><b style="color:#ffd84a">🔫 MACHINE GUN</b>Hold fire for 2.5 seconds of rapid bullets.</div>
     <div><b style="color:#ff6b9a">💥 LAND MINES</b>Each shot drops a mine (3 total). Armed after 1s — it blows up anyone who touches it, even you.</div>
@@ -682,7 +682,7 @@ function onlineMenu(err,prefill){
     <button class="btn" id="host">Host a game</button>
     <div style="margin:1.4vmin 0"><input class="codein" id="code" maxlength="4" placeholder="CODE" autocomplete="off" value="${prefill||''}"><button class="btn sec" id="join">Join</button></div>
     <button class="btn sec" id="back">Back</button>
-    <div class="hint">Online controls: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · mouse rotates · right-click shoots</div></div>`;
+    <div class="hint">Online controls: <kbd>W</kbd><kbd>S</kbd> drive · <kbd>A</kbd><kbd>D</kbd> rotate · <kbd>Enter</kbd> shoots</div></div>`;
   $('host').onclick=()=>hostGame();
   $('join').onclick=()=>joinGame($('code').value);
   $('code').onkeydown=e=>{if(e.key==='Enter')joinGame($('code').value);};
@@ -751,15 +751,15 @@ function renderLobby(){
     <div class="chips">${chips}</div>
     ${host?`<button class="btn" id="start" ${n<2?'disabled':''}>▶ Start (${n}/4)</button>`:`<div class="sub">Waiting for the host to start… (${n}/4)</div>`}
     <button class="btn sec" id="leave">Leave</button>
-    <div class="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · mouse rotates · right-click shoots</div></div>`;
+    <div class="hint"><kbd>W</kbd><kbd>S</kbd> drive · <kbd>A</kbd><kbd>D</kbd> rotate · <kbd>Enter</kbd> shoots</div></div>`;
   if($('start'))$('start').onclick=startOnline;
   if($('copy'))$('copy').onclick=()=>{try{navigator.clipboard.writeText(link).then(()=>{$('copy').textContent='Copied!';});}catch(e){}};
   $('leave').onclick=showMenu;
 }
 function localOnlineInput(t){
   return {up:keys.has('KeyW'),down:keys.has('KeyS'),left:keys.has('KeyA'),right:keys.has('KeyD'),
-    fireHeld:mouse.down,firePressed:mouse.press,
-    aim:Math.atan2(mouse.y-t.y,mouse.x-t.x)};
+    fireHeld:keys.has('Enter'),firePressed:pressed.has('Enter'),
+    aim:null};
 }
 function gatherInputs(){
   if(net.role==='local'){
@@ -770,7 +770,7 @@ function gatherInputs(){
       if(i===0){t.inp=localOnlineInput(t);return;}
       const c=net.players[i];if(!c||!c.rin)return;
       const r=c.rin;
-      t.inp={up:r.u,down:r.d,left:r.l,right:r.r,fireHeld:r.fh,firePressed:r.pend,aim:r.a};
+      t.inp={up:r.u,down:r.d,left:r.l,right:r.r,fireHeld:r.fh,firePressed:r.pend,aim:null};
       r.pend=false;
     });
   }
@@ -823,7 +823,7 @@ function onGuestData(m){
       clearWorld();
       nPlayers=m.n;scores=m.sc;round=m.rd;
       tanks=m.k.map((a,i)=>{const t=makeTank(i,a[0],a[1],a[2]);t.tx=a[0];t.ty=a[1];t.ta=a[2];return t;});
-      state='countdown';countT=3.2;overlay.className='hidden';cv.style.cursor='crosshair';
+      state='countdown';countT=3.2;overlay.className='hidden';cv.style.cursor='default';
       break;
     case 's':applySnap(m);break;
     case 'over':scores=m.sc;state='over';showOver(m.title,m.color);break;
@@ -878,12 +878,12 @@ function guestFrame(dt,now){
 function sendInput(now){
   const c=net.conn;if(!c||!c.open)return;
   let changed=false;
-  if(mouse.press){net.fs=(net.fs+1)%1000000;changed=true;}
+  if(pressed.has('Enter')){net.fs=(net.fs+1)%1000000;changed=true;}
   if(!changed&&now-net.lastSend<33)return;
   net.lastSend=now;
   const me=tanks[net.idx];
   const aim=me?Math.atan2(mouse.y-me.y,mouse.x-me.x):0;
-  try{c.send({t:'i',u:+keys.has('KeyW'),d:+keys.has('KeyS'),l:+keys.has('KeyA'),r:+keys.has('KeyD'),a:Math.round(aim*100)/100,fh:+mouse.down,fs:net.fs});}catch(e){}
+  try{c.send({t:'i',u:+keys.has('KeyW'),d:+keys.has('KeyS'),l:+keys.has('KeyA'),r:+keys.has('KeyD'),a:Math.round(aim*100)/100,fh:+keys.has('Enter'),fs:net.fs});}catch(e){}
 }
 
 /* ---------- rendering ---------- */
