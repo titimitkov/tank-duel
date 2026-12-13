@@ -229,7 +229,6 @@ let nPlayers=2;
 const net={role:'local',peer:null,conn:null,players:[],idx:0,n:1,code:'',fs:0,lastSend:0,sendAcc:0};
 let evq=[];                                   // effect events the host streams to guests
 const IDLE={up:0,down:0,left:0,right:0,fireHeld:0,firePressed:0,aim:null};
-const AIM_ROT=7, STRAFE=.85;                  // online: hull turn speed toward the mouse, sideways speed factor
 for(const k of Object.keys(sfx)){const f=sfx[k];sfx[k]=(...a)=>{f(...a);if(net.role==='host'&&k!=='boom')evq.push(['s',k]);};}
 
 function makeTank(i,x,y,ang){
@@ -464,22 +463,9 @@ function update(dt){
       let moving=false;
       if(!t.missile){
         const mv=(inp.up?1:0)-(inp.down?1:0);
-        if(inp.aim!==null){
-          // online: hull turns toward the mouse, A/D strafe
-          let d=inp.aim-t.ang;d=Math.atan2(Math.sin(d),Math.cos(d));
-          const lim=AIM_ROT*dt;t.ang+=clamp(d,-lim,lim);
-          const st=(inp.right?1:0)-(inp.left?1:0);
-          if(mv||st){
-            const fx=Math.cos(t.ang),fy=Math.sin(t.ang),sv=mv*(mv>0?FWD:BACK);
-            let vx=fx*sv-fy*st*FWD*STRAFE, vy=fy*sv+fx*st*FWD*STRAFE;
-            const m=Math.hypot(vx,vy);if(m>FWD){vx*=FWD/m;vy*=FWD/m;}
-            moveTank(t,vx*dt,vy*dt);moving=true;
-          }
-        } else {
-          if(inp.left)t.ang-=ROT*dt;
-          if(inp.right)t.ang+=ROT*dt;
-          if(mv){moveTank(t,Math.cos(t.ang)*mv*(mv>0?FWD:BACK)*dt,Math.sin(t.ang)*mv*(mv>0?FWD:BACK)*dt);moving=true;}
-        }
+        if(inp.left)t.ang-=ROT*dt;
+        if(inp.right)t.ang+=ROT*dt;
+        if(mv){moveTank(t,Math.cos(t.ang)*mv*(mv>0?FWD:BACK)*dt,Math.sin(t.ang)*mv*(mv>0?FWD:BACK)*dt);moving=true;}
       }
       if(t.weapon!=='machinegun'&&inp.firePressed)fire(t);
       // exhaust dust
@@ -514,8 +500,8 @@ function update(dt){
     let spd=MISSILE_SPEED;
     if(o&&o.alive){
       const inp=o.inp;
-      if(inp.aim!==null){let d=inp.aim-m.ang;d=Math.atan2(Math.sin(d),Math.cos(d));const lim=3*dt;m.ang+=clamp(d,-lim,lim);}
-      else{if(inp.left)m.ang-=3*dt;if(inp.right)m.ang+=3*dt;}
+      if(inp.left)m.ang-=3*dt;
+      if(inp.right)m.ang+=3*dt;
       if(inp.up)spd=MISSILE_FAST; if(inp.down)spd=MISSILE_SLOW;
     }
     m.speed+=(spd-m.speed)*Math.min(1,dt*6);
@@ -655,11 +641,6 @@ function startMatch(){audioInit();leaveNet();nPlayers=2;scores=[0,0];round=1;sta
    their inputs and draw the snapshots the host streams back.
    ============================================================ */
 const PT=['bullet','mg','shrap'];
-const mouse={x:W/2,y:H/2,down:false,press:false};
-cv.addEventListener('mousedown',e=>{if(e.button!==2)return;audioInit();mouse.down=true;mouse.press=true;});   // right click = fire
-addEventListener('mouseup',e=>{if(e.button===2)mouse.down=false;});
-cv.addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*W;mouse.y=(e.clientY-r.top)/r.height*(H+HUD)-HUD;});
 
 function hostSend(m){for(const c of net.players)if(c&&c.open&&!c.gone){try{c.send(m);}catch(e){}}}
 function leaveNet(){
@@ -881,9 +862,7 @@ function sendInput(now){
   if(pressed.has('Enter')){net.fs=(net.fs+1)%1000000;changed=true;}
   if(!changed&&now-net.lastSend<33)return;
   net.lastSend=now;
-  const me=tanks[net.idx];
-  const aim=me?Math.atan2(mouse.y-me.y,mouse.x-me.x):0;
-  try{c.send({t:'i',u:+keys.has('KeyW'),d:+keys.has('KeyS'),l:+keys.has('KeyA'),r:+keys.has('KeyD'),a:Math.round(aim*100)/100,fh:+keys.has('Enter'),fs:net.fs});}catch(e){}
+  try{c.send({t:'i',u:+keys.has('KeyW'),d:+keys.has('KeyS'),l:+keys.has('KeyA'),r:+keys.has('KeyD'),fh:+keys.has('Enter'),fs:net.fs});}catch(e){}
 }
 
 /* ---------- rendering ---------- */
@@ -1140,7 +1119,7 @@ function frame(now){
   if(pressed.has('Escape')&&state!=='menu'){ if(net.role==='host'&&state!=='lobby')goLobby(); else showMenu(); }
   if(net.role==='guest')guestFrame(dt,now);
   else{gatherInputs();update(dt);if(net.role==='host')hostTick(dt);}
-  pressed.clear();mouse.press=false;
+  pressed.clear();
   const s=cv.width/W;
   ctx.setTransform(s,0,0,s,0,0);
   render();
